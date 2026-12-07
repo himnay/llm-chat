@@ -2,7 +2,8 @@
 
 <img src="image/spring-ai-logo.png" alt="Spring AI" width="80"/>
 
-## <span style="color:hsl(248,80%,58%)">Table of contents</span>
+<a id="table-of-contents"></a>
+## <span style="color:hsl(248,80%,58%)"><a name="h-00-table-of-contents"><img src="images/icons/heading/README/00-table-of-contents.svg" height="36" align="middle" alt="Table of contents"></a></span>
 
 1. 🏗️ [Architecture](#1-architecture)
 2. 🧰 [Technology Stack](#2-technology-stack)
@@ -36,7 +37,7 @@ Spring Boot app with its own `application.yml`, API-key auth, and database (`spr
 > security, observability and project conventions as those two.
 
 <a id="1-architecture"></a>
-## <span style="color:hsl(25,80%,58%)">1. 🗺️ Architecture</span>
+## <span style="color:hsl(25,80%,58%)">1. 🗺️ <a name="h-01-architecture"><img src="images/icons/heading/README/01-architecture.svg" height="36" align="middle" alt="Architecture"></a></span>
 
 The reactor is three independently deployable Spring Boot applications that share no runtime
 classpath, each fronted by its own security filter chain (`ApiKeyAuthFilter` → `RateLimitFilter`)
@@ -127,7 +128,7 @@ Key things the diagram makes explicit:
 </ul>
 
 <a id="2-technology-stack"></a>
-## <span style="color:hsl(163,80%,58%)">2. 🛠️ Technology Stack</span>
+## <span style="color:hsl(163,80%,58%)">2. 🛠️ <a name="h-02-technology-stack"><img src="images/icons/heading/README/02-technology-stack.svg" height="36" align="middle" alt="Technology Stack"></a></span>
 
 <ul>
 
@@ -141,7 +142,7 @@ Key things the diagram makes explicit:
 </ul>
 
 <a id="3-layout"></a>
-## <span style="color:hsl(300,80%,58%)">3. 🏗️ Layout</span>
+## <span style="color:hsl(300,80%,58%)">3. 🏗️ <a name="h-03-layout"><img src="images/icons/heading/README/03-layout.svg" height="36" align="middle" alt="Layout"></a></span>
 
 Each module is a self-contained Spring Boot app under `com.org.llm.*`; the package name repeats
 across modules but they never share a classpath at runtime.
@@ -168,7 +169,7 @@ across modules but they never share a classpath at runtime.
 </ul>
 
 <a id="4-getting-started"></a>
-## <span style="color:hsl(78,80%,58%)">4. 🚀 Getting Started</span>
+## <span style="color:hsl(78,80%,58%)">4. 🚀 <a name="h-04-getting-started"><img src="images/icons/heading/README/04-getting-started.svg" height="36" align="middle" alt="Getting Started"></a></span>
 
 ### <span style="color:hsl(215,80%,58%)">1. Start infrastructure</span>
 
@@ -196,7 +197,7 @@ Or build/test the whole reactor from the root: `./mvnw verify`. Each module serv
 path **`/ai`** on its own port (e.g. http://localhost:8082/ai).
 
 <a id="5-authentication"></a>
-## <span style="color:hsl(268,80%,58%)">5. 🔑 Authentication</span>
+## <span style="color:hsl(268,80%,58%)">5. 🔑 <a name="h-05-authentication"><img src="images/icons/heading/README/05-authentication.svg" height="36" align="middle" alt="Authentication"></a></span>
 
 <ul>
 
@@ -238,7 +239,7 @@ echo "X-API-Key: $raw"
 </ul>
 
 <a id="6-routing-through-llm-gateway"></a>
-## <span style="color:hsl(45,80%,50%)">6. 🔀 Routing through llm-gateway</span>
+## <span style="color:hsl(45,80%,50%)">6. 🔀 <a name="h-06-routing-through-llm-gateway"><img src="images/icons/heading/README/06-routing-through-llm-gateway.svg" height="36" align="middle" alt="Routing through llm-gateway"></a></span>
 
 <ul>
 
@@ -266,7 +267,7 @@ echo "X-API-Key: $raw"
 </ul>
 
 <a id="7-endpoints"></a>
-## <span style="color:hsl(183,80%,58%)">7. 📡 Endpoints</span>
+## <span style="color:hsl(183,80%,58%)">7. 📡 <a name="h-07-endpoints"><img src="images/icons/heading/README/07-endpoints.svg" height="36" align="middle" alt="Endpoints"></a></span>
 
 ### <span style="color:hsl(320,80%,58%)">`llm-chat-agent` (port 8082, under `/ai`)</span>
 
@@ -299,7 +300,7 @@ echo "X-API-Key: $raw"
 | GET    | `/api/v1/images/generate` | Generate an image (gateway DALL·E, or Stability if gateway off) |
 
 <a id="8-request-flow-streaming-chat-end-to-end"></a>
-## <span style="color:hsl(13,80%,58%)">8. 🔄 Request Flow — Streaming Chat, End to End</span>
+## <span style="color:hsl(13,80%,58%)">8. 🔄 <a name="h-08-request-flow-streaming-chat-end-to-end"><img src="images/icons/heading/README/08-request-flow-streaming-chat-end-to-end.svg" height="36" align="middle" alt="Request Flow — Streaming Chat, End to End"></a></span>
 
 The richest single request path in this repo is `POST /ai/api/v1/chat/stream` on
 `llm-chat-agent` when running in **direct mode** (`app.gateway.enabled=false`) — it is the one
@@ -378,7 +379,7 @@ Notable details this flow surfaces that aren't visible from the endpoint table a
    graceful SSE token instead of a broken stream or a 5xx.
 
 <a id="9-observability"></a>
-## <span style="color:hsl(150,80%,58%)">9. 📊 Observability</span>
+## <span style="color:hsl(150,80%,58%)">9. 📊 <a name="h-09-observability"><img src="images/icons/heading/README/09-observability.svg" height="36" align="middle" alt="Observability"></a></span>
 
 See [`PROMETHEUS_GRAFANA_SETUP.md`](./PROMETHEUS_GRAFANA_SETUP.md). Health at
 `/ai/actuator/health`, Prometheus scrape at `/ai/actuator/prometheus`, Grafana at
@@ -401,7 +402,7 @@ http://localhost:3000 (admin/admin) with the auto-provisioned **LLM Chat** dashb
 </ul>
 
 <a id="10-configuration"></a>
-## <span style="color:hsl(65,80%,50%)">10. 🧱 Configuration</span>
+## <span style="color:hsl(65,80%,50%)">10. 🧱 <a name="h-10-configuration"><img src="images/icons/heading/README/10-configuration.svg" height="36" align="middle" alt="Configuration"></a></span>
 
 <ul>
 
@@ -412,7 +413,7 @@ http://localhost:3000 (admin/admin) with the auto-provisioned **LLM Chat** dashb
 </ul>
 
 <a id="11-build-test"></a>
-## <span style="color:hsl(203,80%,58%)">11. ✅ Build & Test</span>
+## <span style="color:hsl(203,80%,58%)">11. ✅ <a name="h-11-build-test"><img src="images/icons/heading/README/11-build-test.svg" height="36" align="middle" alt="Build &amp; Test"></a></span>
 
 Prerequisites: JDK 27, Docker, and the parent POM chain installed once, because
 `com.org.llm:super-pom` and `learning-bom` are not on Maven Central:
@@ -437,7 +438,7 @@ Postgres there too, so the workflow needs no service containers.
 
 <a id="technology-deep-dive"></a>
 <a id="12-technology-deep-dive"></a>
-## <span style="color:hsl(340,80%,58%)">12. 🧰 Technology Deep Dive</span>
+## <span style="color:hsl(340,80%,58%)">12. 🧰 <a name="h-12-technology-deep-dive"><img src="images/icons/heading/README/12-technology-deep-dive.svg" height="36" align="middle" alt="Technology Deep Dive"></a></span>
 
 This section explains every significant library, framework, database, and infrastructure component used in this project — what it is and exactly how it is wired up here.
 
