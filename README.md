@@ -132,7 +132,7 @@ Key things the diagram makes explicit:
 
 <ul>
 
-- **Spring Boot** 4.1.0 · **Spring AI** 2.0.0 · **Java** 25 · **Maven**
+- **Spring Boot** 4.1.2 · **Spring AI** 2.0.2 · **Java** 27 · **Maven**
 - **OpenAI** (chat, audio) · **Stability AI** (image generation)
 - **PostgreSQL** — chat memory, contacts, text-to-SQL data, API keys
 - **Redis** — vector store (for RAG-backed advisors)
@@ -444,7 +444,7 @@ This section explains every significant library, framework, database, and infras
 
 ---
 
-### <span style="color:hsl(118,80%,58%)">Spring Boot 4.1.1</span>
+### <span style="color:hsl(118,80%,58%)">Spring Boot 4.1.2</span>
 
 **What it is.**
 
@@ -469,7 +469,7 @@ This section explains every significant library, framework, database, and infras
 
 ---
 
-### <span style="color:hsl(255,80%,58%)">Spring AI 2.0.1</span>
+### <span style="color:hsl(255,80%,58%)">Spring AI 2.0.2</span>
 
 **What it is.**
 
@@ -894,7 +894,7 @@ with `cannot execute ... in a read-only transaction`, and a runaway query is can
 
 **`SafeGuardAdvisor` — LLM-level guardrail (`llm-chat-agent`, configured in `AIConfig`)**
 
-Already introduced under "Spring AI 2.0.1" above; called out again here because it's the guardrail
+Already introduced under "Spring AI 2.0.2" above; called out again here because it's the guardrail
 that runs *before* validation of any kind touches the request — see the "Advisor chain ordering"
 table and the streaming sequence diagram above for exactly when it fires relative to memory lookup
 and the model call. It matches on a fixed phrase list (`"ignore previous instructions"`,
