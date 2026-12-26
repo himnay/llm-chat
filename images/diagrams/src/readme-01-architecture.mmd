@@ -1,0 +1,58 @@
+flowchart TD
+    Client["Browser / curl / demo HTML pages"]
+
+    subgraph CA["llm-chat-agent : 8082"]
+        direction TB
+        CA_SEC["ApiKeyAuthFilter + RateLimitFilter<br/>(X-API-Key, token bucket)"]
+        CA_CTRL["ChatController · TextToSqlController<br/>FileRestController · RecipeController<br/>QueryTransformController"]
+        CA_ADV["ChatClient advisor chain:<br/>SafeGuardAdvisor → MessageChatMemoryAdvisor<br/>→ RetrievalAugmentationAdvisor → SimpleLoggerAdvisor"]
+        CA_SEC -->|"2"| CA_CTRL -->|"3"| CA_ADV
+    end
+
+    subgraph AU["llm-audio : 8083"]
+        direction TB
+        AU_SEC["ApiKeyAuthFilter + RateLimitFilter"]
+        AU_CTRL["AudioController · VoiceChatController"]
+        AU_VAL["AudioValidator<br/>(content-type allow-list)"]
+        AU_SVC["AudioService / VoiceChatService<br/>validate → store → transcribe → chat → synthesize"]
+        AU_SEC -->|"2"| AU_CTRL -->|"3"| AU_VAL -->|"4"| AU_SVC
+    end
+
+    subgraph IM["llm-image : 8084"]
+        direction TB
+        IM_SEC["ApiKeyAuthFilter + RateLimitFilter"]
+        IM_CTRL["ImageRestController"]
+        IM_SVC["ImageCaptionService / ImageBackend<br/>(Gateway* or Local* strategy)"]
+        IM_SEC -->|"2"| IM_CTRL -->|"3"| IM_SVC
+    end
+
+    GW["llm-gateway : 8080 (sibling repo)<br/>provider routing, guardrails, failover,<br/>per-session memory"]
+
+    PG[("PostgreSQL 18<br/>spring_ai / spring_ai_audio / spring_ai_image")]
+    REDIS[("Redis<br/>vector store (RAG chunks)")]
+    OPENAI[["OpenAI API<br/>GPT chat · Whisper STT · TTS-1"]]
+    STAB[["Stability AI<br/>stable-diffusion-xl-1024-v1-0"]]
+    OTEL["Prometheus · Grafana · Tempo · Loki"]
+
+    Client -->|"1"| CA_SEC
+    Client -->|"1"| AU_SEC
+    Client -->|"1"| IM_SEC
+
+    CA_ADV -->|"5. app.gateway.enabled=true (default)"| GW
+    CA_ADV -->|"5. app.gateway.enabled=false"| OPENAI
+    CA_ADV -->|"4. embed + search chunks"| REDIS
+    CA_CTRL -->|"chat memory, contacts,<br/>text2sql tables, api_keys"| PG
+
+    AU_SVC -->|"5. whisper-1 / tts-1"| OPENAI
+    AU_SVC -->|"6. HTTP POST /api/v1/chat<br/>(AI reply for the transcript)"| CA_CTRL
+    AU_CTRL -->|"api_keys"| PG
+
+    IM_SVC -->|"4. gateway enabled"| GW
+    IM_SVC -->|"4. gateway disabled"| STAB
+    IM_CTRL -->|"api_keys"| PG
+
+    GW -->|"6"| OPENAI
+
+    CA_ADV -.->|"traces / logs / metrics"| OTEL
+    AU_SVC -.->|"traces / logs / metrics"| OTEL
+    IM_SVC -.->|"traces / logs / metrics"| OTEL

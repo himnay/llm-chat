@@ -46,66 +46,7 @@ service, selected per module by `app.gateway.enabled`. `llm-audio`'s voice-chat 
 place a module calls *another module in this repo* rather than an external provider — it delegates
 the actual chat reasoning to `llm-chat-agent` over plain HTTP.
 
-```mermaid
-flowchart LR
-    Client["Browser / curl / demo HTML pages"]
-
-    subgraph CA["llm-chat-agent : 8082"]
-        direction TB
-        CA_SEC["ApiKeyAuthFilter + RateLimitFilter\n(X-API-Key, token bucket)"]
-        CA_CTRL["ChatController · TextToSqlController\nFileRestController · RecipeController\nQueryTransformController"]
-        CA_ADV["ChatClient advisor chain:\nSafeGuardAdvisor → MessageChatMemoryAdvisor\n→ RetrievalAugmentationAdvisor → SimpleLoggerAdvisor"]
-        CA_SEC --> CA_CTRL --> CA_ADV
-    end
-
-    subgraph AU["llm-audio : 8083"]
-        direction TB
-        AU_SEC["ApiKeyAuthFilter + RateLimitFilter"]
-        AU_CTRL["AudioController · VoiceChatController"]
-        AU_VAL["AudioValidator\n(content-type allow-list)"]
-        AU_SVC["AudioService / VoiceChatService\nvalidate → store → transcribe → chat → synthesize"]
-        AU_SEC --> AU_CTRL --> AU_VAL --> AU_SVC
-    end
-
-    subgraph IM["llm-image : 8084"]
-        direction TB
-        IM_SEC["ApiKeyAuthFilter + RateLimitFilter"]
-        IM_CTRL["ImageRestController"]
-        IM_SVC["ImageCaptionService / ImageBackend\n(Gateway* or Local* strategy)"]
-        IM_SEC --> IM_CTRL --> IM_SVC
-    end
-
-    GW["llm-gateway : 8080 (sibling repo)\nprovider routing, guardrails, failover,\nper-session memory"]
-
-    PG[("PostgreSQL 18\nspring_ai / spring_ai_audio / spring_ai_image")]
-    REDIS[("Redis\nvector store (RAG chunks)")]
-    OPENAI[["OpenAI API\nGPT chat · Whisper STT · TTS-1"]]
-    STAB[["Stability AI\nstable-diffusion-xl-1024-v1-0"]]
-    OTEL["Prometheus · Grafana · Tempo · Loki"]
-
-    Client --> CA_SEC
-    Client --> AU_SEC
-    Client --> IM_SEC
-
-    CA_ADV -- "app.gateway.enabled=true (default)" --> GW
-    CA_ADV -- "app.gateway.enabled=false" --> OPENAI
-    CA_ADV -- "embed + search chunks" --> REDIS
-    CA_CTRL -- "chat memory, contacts,\ntext2sql tables, api_keys" --> PG
-
-    AU_SVC -- "whisper-1 / tts-1" --> OPENAI
-    AU_SVC -- "HTTP POST /api/v1/chat\n(AI reply for the transcript)" --> CA_CTRL
-    AU_CTRL -- "api_keys" --> PG
-
-    IM_SVC -- "gateway enabled" --> GW
-    IM_SVC -- "gateway disabled" --> STAB
-    IM_CTRL -- "api_keys" --> PG
-
-    GW --> OPENAI
-
-    CA_ADV -. "traces / logs / metrics" .-> OTEL
-    AU_SVC -. "traces / logs / metrics" .-> OTEL
-    IM_SVC -. "traces / logs / metrics" .-> OTEL
-```
+<img src="images/diagrams/readme-01-architecture.jpg" width="1000" alt="Architecture">
 
 Key things the diagram makes explicit:
 
@@ -310,53 +251,7 @@ one call. (With the gateway enabled — the default — `GatewayChatBackend` rep
 chain with a single SSE proxy call to `llm-gateway`'s `/llm/{provider}/stream`; the filter chain,
 controller and streaming contract are otherwise identical.)
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant Client
-    participant RequestIdFilter
-    participant ApiKeyAuthFilter
-    participant RateLimitFilter
-    participant ChatController
-    participant ChatService
-    participant LocalChatBackend
-    participant Advisors as ChatClient advisors\n(SafeGuardAdvisor → MessageChatMemoryAdvisor\n→ RetrievalAugmentationAdvisor)
-    participant Redis as Redis (vector store)
-    participant Postgres
-    participant OpenAI
-
-    Client->>RequestIdFilter: POST /ai/api/v1/chat/stream\n{conversationId, message, documentSource?}\nheaders: X-API-Key, X-Request-ID?
-    RequestIdFilter->>RequestIdFilter: reuse or generate UUID,\nMDC.put("requestId", id), echo response header
-    RequestIdFilter->>ApiKeyAuthFilter: forward
-    ApiKeyAuthFilter->>Postgres: SHA-256(key) lookup in api_keys
-    Postgres-->>ApiKeyAuthFilter: match → touchLastUsed()
-    ApiKeyAuthFilter->>ApiKeyAuthFilter: set PreAuthenticatedAuthenticationToken
-    ApiKeyAuthFilter->>RateLimitFilter: forward
-    RateLimitFilter->>RateLimitFilter: token-bucket check\n(120 req/min burst, keyed by API key or IP)
-    RateLimitFilter->>ChatController: forward (or 429 ApiError if exhausted)
-    ChatController->>ChatService: streamChat(conversationId, message, documentSource)
-    ChatService->>LocalChatBackend: stream(conversationId, message, documentSource)
-    LocalChatBackend->>LocalChatBackend: ragFilterContext.set(\n  documentSource != null ? eq("fileName", documentSource) : null)
-    LocalChatBackend->>Advisors: chatClient.prompt().stream()\n.tools(WeatherTools, ContactsTool)
-    Advisors->>Advisors: SafeGuardAdvisor (order=MIN_VALUE)\nchecks sensitive-word list, runs first
-    Advisors->>Postgres: MessageChatMemoryAdvisor loads\nlast 50 messages for conversationId
-    Advisors->>Advisors: CompressionQueryTransformer folds\nhistory + message into standalone query
-    Advisors->>Advisors: MultiQueryExpander generates 3\nparaphrased variants + original
-    Advisors->>Redis: VectorStoreDocumentRetriever embeds\n+ searches each variant (filtered if set)
-    Redis-->>Advisors: matched document chunks (per variant)
-    Advisors->>Advisors: ConcatenationDocumentJoiner dedups,\nContextualQueryAugmenter injects SYSTEM context
-    Advisors->>OpenAI: forward augmented prompt + tool defs
-    OpenAI-->>Advisors: Flux<ChatClientResponse> token chunks
-    loop each token chunk
-        Advisors-->>LocalChatBackend: ChatClientResponse (token + DOCUMENT_CONTEXT)
-        LocalChatBackend-->>Client: SSE event "token" {data: chunk}
-    end
-    LocalChatBackend->>LocalChatBackend: read DOCUMENT_CONTEXT from last chunk,\nmap Documents → Citations
-    LocalChatBackend-->>Client: SSE event "citations" {data: JSON array}
-    LocalChatBackend->>Postgres: MessageChatMemoryAdvisor persists\nthe new user/assistant turn
-    LocalChatBackend->>LocalChatBackend: doFinally: ragFilterContext.clear()
-    Note over Client,OpenAI: If the OpenAI call fails after retries, Resilience4j's\nCircuitBreaker("llm-chat") opens and ChatController.streamFallback\nemits a single "temporarily unavailable" token event instead.
-```
+<img src="images/diagrams/readme-02-request-flow-streaming-chat-end-to-end.jpg" width="1000" alt="Request Flow — Streaming Chat, End to End">
 
 Notable details this flow surfaces that aren't visible from the endpoint table alone:
 

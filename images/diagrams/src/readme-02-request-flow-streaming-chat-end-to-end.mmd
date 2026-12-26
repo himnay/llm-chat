@@ -1,0 +1,46 @@
+%%{init:{'sequence':{'wrap':true,'width':188,'actorMargin':14}}}%%
+sequenceDiagram
+    autonumber
+    participant Client
+    participant RequestIdFilter
+    participant ApiKeyAuthFilter
+    participant RateLimitFilter
+    participant ChatController
+    participant ChatService
+    participant LocalChatBackend
+    participant Advisors as ChatClient advisors<br/>(safe guard → memory<br/>→ retrieval)
+    participant Redis as Redis (vector store)
+    participant Postgres
+    participant OpenAI
+
+    Client->>RequestIdFilter: POST /ai/api/v1/chat/stream<br/>{conversationId, message, documentSource?}<br/>headers: X-API-Key, X-Request-ID?
+    RequestIdFilter->>RequestIdFilter: reuse or generate UUID,<br/>MDC.put("requestId", id), echo response header
+    RequestIdFilter->>ApiKeyAuthFilter: forward
+    ApiKeyAuthFilter->>Postgres: SHA-256(key) lookup in api_keys
+    Postgres-->>ApiKeyAuthFilter: match → touchLastUsed()
+    ApiKeyAuthFilter->>ApiKeyAuthFilter: set PreAuthenticatedAuthenticationToken
+    ApiKeyAuthFilter->>RateLimitFilter: forward
+    RateLimitFilter->>RateLimitFilter: token-bucket check<br/>(120 req/min burst, keyed by API key or IP)
+    RateLimitFilter->>ChatController: forward (or 429 ApiError if exhausted)
+    ChatController->>ChatService: streamChat(conversationId, message, documentSource)
+    ChatService->>LocalChatBackend: stream(conversationId, message, documentSource)
+    LocalChatBackend->>LocalChatBackend: ragFilterContext.set(<br/>  documentSource != null ? eq("fileName", documentSource) : null)
+    LocalChatBackend->>Advisors: chatClient.prompt().stream()<br/>.tools(WeatherTools, ContactsTool)
+    Advisors->>Advisors: SafeGuardAdvisor (order=MIN_VALUE)<br/>checks sensitive-word list, runs first
+    Advisors->>Postgres: MessageChatMemoryAdvisor loads<br/>last 50 messages for conversationId
+    Advisors->>Advisors: CompressionQueryTransformer folds<br/>history + message into standalone query
+    Advisors->>Advisors: MultiQueryExpander generates 3<br/>paraphrased variants + original
+    Advisors->>Redis: VectorStoreDocumentRetriever embeds<br/>+ searches each variant (filtered if set)
+    Redis-->>Advisors: matched document chunks (per variant)
+    Advisors->>Advisors: ConcatenationDocumentJoiner dedups,<br/>ContextualQueryAugmenter injects SYSTEM context
+    Advisors->>OpenAI: forward augmented prompt + tool defs
+    OpenAI-->>Advisors: Flux<ChatClientResponse> token chunks
+    loop each token chunk
+        Advisors-->>LocalChatBackend: ChatClientResponse (token + DOCUMENT_CONTEXT)
+        LocalChatBackend-->>Client: SSE event "token" {data: chunk}
+    end
+    LocalChatBackend->>LocalChatBackend: read DOCUMENT_CONTEXT from last chunk,<br/>map Documents → Citations
+    LocalChatBackend-->>Client: SSE event "citations" {data: JSON array}
+    LocalChatBackend->>Postgres: MessageChatMemoryAdvisor persists<br/>the new user/assistant turn
+    LocalChatBackend->>LocalChatBackend: doFinally: ragFilterContext.clear()
+    Note over Client,OpenAI: If the OpenAI call fails after retries, Resilience4j's · CircuitBreaker("llm-chat") opens and ChatController.streamFallback emits a single "temporarily unavailable" token event instead.
