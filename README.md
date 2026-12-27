@@ -21,16 +21,23 @@
 A Maven **multi-module** reactor demonstrating production Spring AI patterns, split into three
 independently runnable modules:
 
+<img src="images/tables/README/table-of-contents.webp" width="700" alt="Table: Table of contents (llm-chat-agent, llm-audio, llm-image)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Table of contents -->
 | Module                               | Port | Responsibility                                                                                                                                               |
 |--------------------------------------|------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`llm-chat-agent`](./llm-chat-agent) | 8082 | Multi-turn chat with persistent memory, streaming, RAG, PDF/file reading, a guarded natural-language **text-to-SQL** endpoint, travel-guide and recipe demos |
 | [`llm-audio`](./llm-audio)           | 8083 | Audio transcription (Whisper), text-to-speech, and voice chat (calls `llm-chat-agent` over HTTP for the AI reply)                                            |
 | [`llm-image`](./llm-image)           | 8084 | Image captioning (multimodal chat) and AI image generation (Stability AI / gateway DALL·E)                                                                   |
 
+</details>
+
 All three share this repo's root `pom.xml` (a reactor parent extending `super-pom`), Maven
 wrapper, and `docker-compose.yml` (Postgres, Redis, observability stack). Each module is its own
-Spring Boot app with its own `application.yml`, API-key auth, and database (`spring_ai`,
-`spring_ai_audio`, `spring_ai_image` — see `observability/init-db/`).
+Spring Boot app with its own `application.yml`, API-key auth, and schema in the shared database
+(`public`, `llm_audio`, `llm_image`).
 
 > Sibling services: [`llm-gateway`](https://github.com/himnay/llm-gateway) (multi-provider routing + guardrails) and
 > [`llm-rag-pipeline`](https://github.com/himnay/llm-rag/tree/main/llm-rag-pipeline) (ingestion + retrieval). This repo follows the same
@@ -145,7 +152,7 @@ path **`/ai`** on its own port (e.g. http://localhost:8082/ai).
 - API-key auth is **enabled by default** in every module — each request must include `X-API-Key`
 - Excluded from auth: actuator endpoints, the demo static HTML pages, and `/error`
 - Keys are stored as SHA-256 hashes in each module's own `api_keys` PostgreSQL table (separate
-  databases — `spring_ai`, `spring_ai_audio`, `spring_ai_image` — so a key minted for one module
+  schemas — `public`, `llm_audio`, `llm_image` — so a key minted for one module
   doesn't work on another) — raw values are never persisted
 - Flyway seeds a **development key** per module, ready to use immediately:
 
@@ -167,7 +174,7 @@ Mint a real key (against the relevant module's database):
 ```bash
 raw=$(openssl rand -hex 32)
 hash=$(printf "%s" "$raw" | shasum -a 256 | cut -d' ' -f1)
-psql -h localhost -U postgres -d spring_ai \
+psql -h localhost -U admin -d postgres \
   -c "INSERT INTO api_keys (key_hash, label) VALUES ('$hash', 'my-client');"
 echo "X-API-Key: $raw"
 ```
@@ -193,12 +200,19 @@ echo "X-API-Key: $raw"
 
 </ul>
 
+<img src="images/tables/README/routing-through-llm-gateway.webp" width="700" alt="Table: Routing through llm-gateway (llm-chat-agent /chat, llm-chat-agent /chat/stream, llm-chat-agent /chat/travel-guide, llm-image /images/generate)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Routing through llm-gateway -->
 | Flow                                  | Gateway call                                   |
 |---------------------------------------|------------------------------------------------|
 | `llm-chat-agent` `/chat`              | `POST /llm/chat` (session = `conversationId`)  |
 | `llm-chat-agent` `/chat/stream`       | `POST /llm/{provider}/stream` (SSE)            |
 | `llm-chat-agent` `/chat/travel-guide` | `POST /llm/query` (strict-JSON → `TravelPlan`) |
 | `llm-image` `/images/generate`        | `POST /llm/image` (OpenAI DALL·E)              |
+
+</details>
 
 <ul>
 
@@ -212,6 +226,11 @@ echo "X-API-Key: $raw"
 
 ### <span style="color:hsl(320,80%,58%)">`llm-chat-agent` (port 8082, under `/ai`)</span>
 
+<img src="images/tables/README/llm-chat-agent-port-8082-under-ai.webp" width="700" alt="Table: Llm-chat-agent (port 8082, under /ai) (POST, POST, GET, GET, POST, GET, POST, POST)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Llm-chat-agent (port 8082, under /ai) -->
 | Method | Path                          | Description                                                                                            |
 |--------|-------------------------------|--------------------------------------------------------------------------------------------------------|
 | POST   | `/api/v1/chat`                | Multi-turn chat (memory via `conversationId`)                                                          |
@@ -223,8 +242,15 @@ echo "X-API-Key: $raw"
 | POST   | `/api/v1/sql`                 | NL → guarded read-only SQL + results                                                                   |
 | POST   | `/api/v1/rag/query-transform` | Run a query through a single pre-retrieval transformer (rewrite/translate/compress/multi-query-expand) |
 
+</details>
+
 ### <span style="color:hsl(98,80%,58%)">`llm-audio` (port 8083, under `/ai`)</span>
 
+<img src="images/tables/README/llm-audio-port-8083-under-ai.webp" width="700" alt="Table: Llm-audio (port 8083, under /ai) (POST, POST, POST, POST, POST)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Llm-audio (port 8083, under /ai) -->
 | Method | Path                       | Description                                                  |
 |--------|----------------------------|--------------------------------------------------------------|
 | POST   | `/api/v1/chat/audio`       | Chat with audio input (calls `llm-chat-agent` for the reply) |
@@ -233,12 +259,21 @@ echo "X-API-Key: $raw"
 | POST   | `/api/v1/audio/to-speech`  | Text-to-speech                                               |
 | POST   | `/api/v1/audio/upload`     | Upload + process an audio file                               |
 
+</details>
+
 ### <span style="color:hsl(235,80%,58%)">`llm-image` (port 8084, under `/ai`)</span>
 
+<img src="images/tables/README/llm-image-port-8084-under-ai.webp" width="700" alt="Table: Llm-image (port 8084, under /ai) (POST, GET)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Llm-image (port 8084, under /ai) -->
 | Method | Path                      | Description                                                     |
 |--------|---------------------------|-----------------------------------------------------------------|
 | POST   | `/api/v1/images/caption`  | Caption an image                                                |
 | GET    | `/api/v1/images/generate` | Generate an image (gateway DALL·E, or Stability if gateway off) |
+
+</details>
 
 <a id="8-request-flow-streaming-chat-end-to-end"></a>
 ## <span style="color:hsl(13,80%,58%)">8. 🔄 <a name="h-08-request-flow-streaming-chat-end-to-end"><img src="images/icons/heading/README/08-request-flow-streaming-chat-end-to-end.svg" height="36" align="middle" alt="Request Flow — Streaming Chat, End to End"></a></span>
@@ -282,12 +317,19 @@ http://localhost:3000 (admin/admin) with the auto-provisioned **LLM Chat** dashb
 
 ### <span style="color:hsl(288,80%,58%)">Actuator endpoints</span>
 
+<img src="images/tables/README/actuator-endpoints.webp" width="700" alt="Table: Actuator endpoints (/ai/actuator/health, /ai/actuator/info, /ai/actuator/metrics, /ai/actuator/prometheus)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Actuator endpoints -->
 | Endpoint                  | Description                                                                        |
 |---------------------------|------------------------------------------------------------------------------------|
 | `/ai/actuator/health`     | Full component health (DB, Redis, liveness/readiness probes)                       |
 | `/ai/actuator/info`       | Build info (version, time), git info (branch, commit, dirty flag), Java/OS details |
 | `/ai/actuator/metrics`    | Micrometer metrics                                                                 |
 | `/ai/actuator/prometheus` | Prometheus scrape target                                                           |
+
+</details>
 
 <ul>
 
@@ -418,11 +460,18 @@ and the chain is ordered:
 
 The three default advisors fire in a fixed order on every `ChatClient` call:
 
+<img src="images/tables/README/the-three-default-advisors-fire-in-a-fixed-order-o.webp" width="700" alt="Table: The three default advisors fire in a fixed order on every ChatClient call (Integer.MIN_VALUE, default, default)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: The three default advisors fire in a fixed order on every ChatClient call -->
 | Order               | Advisor                    | Role                                                                                                                              |
 |---------------------|----------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
 | `Integer.MIN_VALUE` | `SafeGuardAdvisor`         | Runs first — blocks jailbreak / prompt-injection phrases before any memory lookup or model call is made                           |
 | default             | `MessageChatMemoryAdvisor` | Fetches the last 50 messages for the `conversationId` from PostgreSQL and prepends them to the prompt as `USER`/`ASSISTANT` turns |
 | default             | `SimpleLoggerAdvisor`      | Logs full request and response pairs at `DEBUG` level for observability; runs last so it captures the fully assembled prompt      |
+
+</details>
 
 `SafeGuardAdvisor.order(Integer.MIN_VALUE)` guarantees the guard fires before memory is even consulted — a blocked request never touches the database.
 
@@ -506,12 +555,19 @@ No per-request state lives in any Spring bean — the ID travels through `Advise
 
 `CompressionQueryTransformer` is only one of several pre-retrieval query transformers Spring AI ships under `spring-ai-rag`. `POST /api/v1/rag/query-transform` exposes all four so each can be exercised independently of the main chat flow:
 
+<img src="images/tables/README/spring-ai-2-0-2.webp" width="700" alt="Table: Spring AI 2.0.2 (REWRITE, TRANSLATE, COMPRESS, MULTI_QUERY_EXPAND)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Spring AI 2.0.2 -->
 | Technique            | Spring AI class               | What it does                                                                          |
 |----------------------|-------------------------------|---------------------------------------------------------------------------------------|
 | `REWRITE`            | `RewriteQueryTransformer`     | Rewrites a messy/conversational query into a clean, standalone search query           |
 | `TRANSLATE`          | `TranslationQueryTransformer` | Translates the query into the language of the indexed documents (defaults to English) |
 | `COMPRESS`           | `CompressionQueryTransformer` | Folds conversation history + the current query into one standalone query              |
 | `MULTI_QUERY_EXPAND` | `MultiQueryExpander`          | Generates several paraphrased variants of the query to improve recall                 |
+
+</details>
 
 ```json
 POST /api/v1/rag/query-transform
@@ -597,16 +653,21 @@ This endpoint is a playground for inspecting each technique's raw output — it 
 **How it's used here.** A single Postgres instance (from the root `docker-compose.yml`) hosts one
 database per module, each with its own Flyway history table so migrations never collide:
 
-| Database          | Module           | Tables                                                                                                                                                                                                       |
-|-------------------|------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `spring_ai`       | `llm-chat-agent` | `spring_ai_chat_memory` (chat history, auto-created by Spring AI), `contacts` (weather/contacts tool seed data), `text2sql_customers / products / orders / order_items` (demo e-commerce schema), `api_keys` |
-| `spring_ai_audio` | `llm-audio`      | `api_keys`                                                                                                                                                                                                   |
-| `spring_ai_image` | `llm-image`      | `api_keys`                                                                                                                                                                                                   |
+<img src="images/tables/README/postgresql-18.webp" width="700" alt="Table: PostgreSQL 18 (public, llm_audio, llm_image)">
 
-The `spring_ai_audio` and `spring_ai_image` databases are created on first container start by
-`observability/init-db/01-create-module-databases.sql` (mounted into
-`/docker-entrypoint-initdb.d`) — drop the `postgres_data` volume to re-run it against a fresh
-instance. Each module's `api_keys` table is independent, so a key minted for one module doesn't
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: PostgreSQL 18 -->
+| Schema            | Module           | Tables                                                                                                                                                                                                       |
+|-------------------|------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `public`          | `llm-chat-agent` | `spring_ai_chat_memory` (chat history, auto-created by Spring AI), `contacts` (weather/contacts tool seed data), `text2sql_customers / products / orders / order_items` (demo e-commerce schema), `api_keys` |
+| `llm_audio`       | `llm-audio`      | `api_keys`                                                                                                                                                                                                   |
+| `llm_image`       | `llm-image`      | `api_keys`                                                                                                                                                                                                   |
+
+</details>
+
+All modules share the database `postgres` (`admin` / `admin`). Flyway creates the `llm_audio` and
+`llm_image` schemas when those modules first start. Each module's `api_keys` table is independent, so a key minted for one module doesn't
 authenticate against another.
 
 <ul>
