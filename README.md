@@ -122,7 +122,8 @@ across modules but they never share a classpath at runtime.
 ### <span style="color:hsl(215,80%,58%)">1. Start infrastructure</span>
 
 ```bash
-docker compose up -d        # Postgres, Redis, RedisInsight + Prometheus/Grafana/Tempo/Loki
+docker compose -f docker-compose.postgres.yml up -d --wait
+docker compose up -d        # Redis, RedisInsight + Prometheus/Grafana/Tempo/Loki
 ```
 
 ### <span style="color:hsl(353,80%,58%)">2. Configure secrets</span>
@@ -650,17 +651,17 @@ This endpoint is a playground for inspecting each technique's raw output — it 
 
 </ul>
 
-**How it's used here.** A single Postgres instance (from the root `docker-compose.yml`) hosts one
-database per module, each with its own Flyway history table so migrations never collide:
+**How it's used here.** A single Postgres instance (from the root `docker-compose.postgres.yml`, shared by all my projects) hosts one
+schema per module, each with its own Flyway history table so migrations never collide:
 
-<img src="images/tables/README/postgresql-18.webp" width="700" alt="Table: PostgreSQL 18 (public, llm_audio, llm_image)">
+<img src="images/tables/README/postgresql-18.webp" width="700" alt="Table: PostgreSQL 18 (llm_chat, llm_audio, llm_image)">
 
 <details><summary>Table as text (to search, copy and use the links)</summary>
 
 <!-- title: PostgreSQL 18 -->
 | Schema            | Module           | Tables                                                                                                                                                                                                       |
 |-------------------|------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `public`          | `llm-chat-agent` | `spring_ai_chat_memory` (chat history, auto-created by Spring AI), `contacts` (weather/contacts tool seed data), `text2sql_customers / products / orders / order_items` (demo e-commerce schema), `api_keys` |
+| `llm_chat`          | `llm-chat-agent` | `spring_ai_chat_memory` (chat history, auto-created by Spring AI), `contacts` (weather/contacts tool seed data), `text2sql_customers / products / orders / order_items` (demo e-commerce schema), `api_keys` |
 | `llm_audio`       | `llm-audio`      | `api_keys`                                                                                                                                                                                                   |
 | `llm_image`       | `llm-image`      | `api_keys`                                                                                                                                                                                                   |
 
@@ -1156,9 +1157,9 @@ simple, deterministic first line of defense.
 
 <ul>
 
-- `docker-compose.yml` defines seven services: `postgres` (port 5432), `redis` (port 6379), `redisinsight` (port 5540), `tempo` (ports 3200/4317/4318), `loki` (port 3100), `prometheus` (port 9090), and `grafana` (port 3000)
-- All services have health checks so `docker compose up -d` waits for each service to be genuinely ready before marking it as started
-- Named volumes (`postgres_data`, `redis_data`, etc.) provide persistence of data across container restarts
+- `docker-compose.yml` defines six services: `redis` (port 6379), `redisinsight` (port 5540), `tempo` (ports 3200/4317/4318), `loki` (port 3100), `prometheus` (port 9090), and `grafana` (port 3000)
+- Most services have health checks, so `docker compose up -d` waits for each service to be genuinely ready before marking it as started
+- Named volumes (`redis_data`, etc.) provide persistence of data across container restarts
 - The application itself does **not** run in Compose — it starts separately on the host via `./mvnw spring-boot:run` and reaches containers on `localhost`
 - `spring.docker.compose.enabled=false` prevents Spring Boot's built-in Compose integration from re-managing the already-running containers
 
