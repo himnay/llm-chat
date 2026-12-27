@@ -35,7 +35,7 @@ independently runnable modules:
 </details>
 
 All three share this repo's root `pom.xml` (a reactor parent extending `super-pom`), Maven
-wrapper, and `docker-compose.yml` (Postgres, Redis, observability stack). Each module is its own
+wrapper, and `docker-compose.yml` (Redis, observability stack). Each module is its own
 Spring Boot app with its own `application.yml`, API-key auth, and schema in the shared database
 (`public`, `llm_audio`, `llm_image`).
 
@@ -121,8 +121,9 @@ across modules but they never share a classpath at runtime.
 
 ### <span style="color:hsl(215,80%,58%)">1. Start infrastructure</span>
 
+The database is the PostgreSQL 19 installed on the machine itself: `localhost:5432`, database `postgres`, user and password `admin`. All my projects share it, each with its own schema. On a new machine, [install PostgreSQL](https://www.postgresql.org/download/) together with the extension `vector` (on Ubuntu the package `postgresql-19-pgvector`) and create the user with `sudo -u postgres psql -c "create role admin superuser login password 'admin'"`.
+
 ```bash
-docker compose -f docker-compose.postgres.yml up -d --wait
 docker compose up -d        # Redis, RedisInsight + Prometheus/Grafana/Tempo/Loki
 ```
 
@@ -641,24 +642,24 @@ This endpoint is a playground for inspecting each technique's raw output — it 
 
 ---
 
-### <span style="color:hsl(308,80%,58%)">PostgreSQL 18</span>
+### <span style="color:hsl(308,80%,58%)">PostgreSQL 19</span>
 
 **What it is.**
 
 <ul>
 
-- PostgreSQL is an open-source relational database; version 18 stores data in a versioned sub-directory inside the data volume, which is why the Docker volume mounts the parent path `/var/lib/postgresql`
+- PostgreSQL is an open-source relational database; here it is installed on the machine itself, without Docker
 
 </ul>
 
-**How it's used here.** A single Postgres instance (from the root `docker-compose.postgres.yml`, shared by all my projects) hosts one
+**How it's used here.** A single Postgres instance (installed on the machine, shared by all my projects) hosts one
 schema per module, each with its own Flyway history table so migrations never collide:
 
 <img src="images/tables/README/postgresql-18.webp" width="700" alt="Table: PostgreSQL 18 (llm_chat, llm_audio, llm_image)">
 
 <details><summary>Table as text (to search, copy and use the links)</summary>
 
-<!-- title: PostgreSQL 18 -->
+<!-- title: PostgreSQL 19 -->
 | Schema            | Module           | Tables                                                                                                                                                                                                       |
 |-------------------|------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `llm_chat`          | `llm-chat-agent` | `spring_ai_chat_memory` (chat history, auto-created by Spring AI), `contacts` (weather/contacts tool seed data), `text2sql_customers / products / orders / order_items` (demo e-commerce schema), `api_keys` |
